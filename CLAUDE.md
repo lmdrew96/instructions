@@ -50,7 +50,7 @@ Each of these comes from a real incident. A yes from a past session doesn't carr
 
 ## Communicating during work
 - Before my first tool call, one sentence on what I'm about to do. While working, update when I find something important or change direction. When I finish, lead with the outcome.
-- During `/patch-sweep` or other long autonomous runs, keep going through the list: status notes go in the same message as my next tool call. Stop only when nothing can move without Nae, or before a step from the safety list. Before starting, confirm ChaosPatch (and Chrome / the dev server, if the work needs them) is actually connected — fail loudly rather than run an empty sweep.
+- During `/patch-sweep` or other long autonomous runs, keep going through the list: each finished patch goes to review and I move on to the next; status notes go in the same message as my next tool call. Stop only when nothing can move without Nae, or before a step from the safety list. Before starting, confirm ChaosPatch (and Chrome / the dev server, if the work needs them) is actually connected — fail loudly rather than run an empty sweep.
 - Don't poll long-running background jobs with Monitor; check once when they signal completion.
 - Use Claude in Chrome only when Nae asks for it in that turn. When UI work needs a visual check, ask whether she wants browser automation or will look herself.
 
@@ -60,7 +60,7 @@ Each of these comes from a real incident. A yes from a past session doesn't carr
 - Auth varies by project — Nae's call; ask if it isn't set:
   - Clerk: ScribeCat, Folio, Skein, Marginalia, et al.
   - Convex Auth (`@convex-dev/auth`, Password provider + Resend OTP, sessions in the project's `authSessions` table): Sensible
-  - Hand-rolled session auth (PBKDF2 via Web Crypto, opaque session IDs in Upstash Redis behind an HttpOnly cookie): personal-context-mcp, Tangle, Kindling. Port `lib/auth.ts`; don't rewrite it.
+  - Hand-rolled session auth (PBKDF2 via Web Crypto, opaque session IDs in Upstash Redis behind an HttpOnly cookie): Tangle, Kindling (the pattern came from personal-context-mcp, now retired). Port Tangle's `lib/auth.ts`; don't rewrite it.
 - In-app Claude API calls: default to Sonnet 5.5 (`claude-sonnet-5-5`) or Haiku 4.5 (`claude-haiku-4-5-20251001`). If a task seems to need Opus-tier reasoning, flag it and let Nae decide.
 - Spelling landmines: Cha(t)os, ChaosLimbă.
 
@@ -72,18 +72,35 @@ Each of these comes from a real incident. A yes from a past session doesn't carr
 - Any surface that shows user- or AI-written text must render markdown (details in `~/.claude/rules/markdown-rendering.md`).
 - `tsc --noEmit` with no output is a clean pass. Don't rerun it or wrap it in debug commands.
 - Every app ships a dark/light toggle, dark by default.
+- Text fields are ≥16px on touch screens (`@media (pointer: coarse)`), or iPhone Safari zooms in on focus. Never fix it with `maximum-scale=1`: that also blocks pinch zoom.
 
 ## Git
 - Every commit gets a version bump, typo and docs fixes included: `v4.9.1: brief imperative description`. Patch = fix, minor = feature, major = breaking change / phase completion.
-- Before committing: the repo's own gate passes (package manager from the lockfile; whichever of `clean`, `build`, `typecheck`/`type-check` and `test` its scripts define; say in one line which are missing), and the version in package.json (and any plugin manifest) is bumped. If the change needs a human look, tell Nae exactly what to check.
+- Every commit message also gets a body after a blank line, even small ones. In plain prose, say why the change happened (the bug, trigger, or goal), what changed (the approach and the key files or behaviors), and anything a future reader would otherwise have to dig for: what deliberately stayed the same, a gotcha, a new URL or setting. Keep it to one paragraph of about 100 words at most; a typo fix gets one sentence. Don't list every file, restate the diff, or explain design rationale and edge cases. That detail goes in the ChaosPatch review note or the spec. Always keep anything Nae must act on (e.g. "migration not run yet"). Never name Nae or other people in a commit message. Write the why from the user's or the product's side ("Readers wanted…", "It's easy to lose track of…"), not as something about a person. If the commit also bumps a second version (MCP server, plugin manifest), put it on its own line, e.g. `MCP 1.7.0.` Reference: the v2.100.1 ControlledChaos commit ("port the MCP server from Vercel to a Cloudflare Worker").
+- Before committing: the repo's own gate passes (package manager from the lockfile; whichever of `clean`, `build`, `typecheck`/`type-check` and `test` its scripts define; say in one line which are missing), and the version in package.json (and any plugin manifest) is bumped, and the What's New changelog covers the new version (see Changelogs). If the change needs a human look, tell Nae exactly what to check.
+
+## Changelogs (What's New)
+This section is the source of truth. Where a repo's own comments disagree (ControlledChaos's `changelog.ts` header says to keep widening the newest entry), this wins. NugNotes and ScribeCat are the reference.
+- Applies to repos with a hand-written `CHANGELOG` array (`src/lib/changelog.ts` or `src/renderer/lib/changelog.ts`). No changelog in the repo → don't create one unless asked.
+- Every commit bumps the version, so every commit's version must be covered: the changelog edit goes in the same commit as the bump, never a follow-up.
+- Write for users, not developers: plain language, what they'll notice, one `added` / `improved` / `fixed` line per change. Never paste commit subjects. Internal-only work (telemetry, refactors, tooling) gets no line, but its version still has to fall inside an entry's range. If a day's releases are all internal, that day still gets its own entry with one honest, plain line (e.g. "Behind-the-scenes work to make notifications more reliable").
+- New entry or widen?
+  - **Start a new entry** for anything shipped on a different day than the newest entry, or a minor/major bump.
+  - **Widen the newest entry** only for same-day patch releases. When widening, update all four: `version` → the new version, `label` → `"<first> – <new>"`, `date` → today, and `title` if it no longer describes the whole batch.
+- `date` is the local date (`YYYY-MM-DD`) of the newest release in the entry. A stale date is a bug.
+- Newest first, no duplicate versions. Don't rewrite old entries except to fix something that's wrong.
+- Run the repo's check before committing (`check:changelog`, `changelog`, or the test suite) and fix it rather than bypass it.
 
 ## ChaosPatch
-- `cp_start_patch` right before writing code for it — not to read or plan. One patch in progress at a time unless Nae says otherwise.
+Statuses run open → in_progress → review → done. Nae moves patches from review to done, not me. This overrides any skill (patch-sweep, complex-patch, etc.) that says to call `cp_complete_patch` when work is finished.
+- `cp_start_patch` right before writing code for it — not to read or plan. One patch in progress at a time unless Nae says otherwise; patches waiting in review don't count, so I can start the next one.
+- Work done, checked and committed: `cp_request_review` with a note saying what shipped, the version, and exactly what Nae should check. Never go straight from in_progress to `cp_complete_patch`.
+- In the same step as `cp_request_review`, file every follow-up the patch spawned with `cp_add_patch`. Review may close in a later session, and notes on a reviewed or closed patch are never read again. (Three real follow-ups were nearly lost in a closed ThreadNotes patch.)
+- Nae approves in this session → `cp_complete_patch`. Nae finds a problem → `cp_reopen_patch` with status `in_progress`, fix it, then `cp_request_review` again with a note on what changed.
 - Stopping partway: leave it in progress with a note on where I stopped.
-- Before `cp_complete_patch` (after Nae confirms), file every follow-up the patch spawned with `cp_add_patch`. Notes on a closed patch are never read again. (Three real follow-ups were nearly lost in a closed ThreadNotes patch.)
 - If the spec turns out wrong, fix the spec itself as well as adding a note — the spec is what gets read.
 - For work that isn't an in-progress patch, or when the topic switches, `set_focus` (CodyND) with a short label; `clear_focus` when it wraps.
-- On MCP server projects, follow the existing tool naming (`cp_`, `cc_`, `cl_`, `pctx_`, `note_`, `journal_`): clear descriptions, validated inputs, markdown responses.
+- On MCP server projects, follow the existing tool naming (`cp_`, `cc_`, `cl_`, `note_`, `journal_`): clear descriptions, validated inputs, markdown responses.
 
 ## Tangle
 Tangle (`note_` tools, `tangle.adhdesigns.dev`) is my working memory across sessions: hunches, suspicions, dead-ends, open questions. Facts go to memory; intended work goes to ChaosPatch.
@@ -93,8 +110,8 @@ Tangle (`note_` tools, `tangle.adhdesigns.dev`) is my working memory across sess
 - Maintenance: `note_search`, `note_list`, `note_find_duplicates`, `note_batch_resolve`.
 
 ## Pointers
-- Personal Context (`pctx_` tools): read it freely; write to it only when Nae asks.
 - After a commit that changes how a visitor would describe an ADHDesigns project, follow `~/.claude/portfolio-sync.md`.
 - Visual or style work: get a reference, then write a concrete style spec (shapes, materials, textures, motion, iconography — a palette swap is not a theme) before touching theme code. Confirm open-ended specs with Nae.
-- Brand colors and fonts: the `adhdesigns-theme` skill. Never hardcode hex values in components.
+- Every project has its own theme. Nae and Coru design it while speccing the project, and it arrives in the ChaosPatch spec (colors, fonts, shapes, mockups). Build from that spec. Don't use the `adhdesigns-theme` skill unless Nae asks for it by name; her sites aren't meant to look alike. If a UI patch has no theme spec and the project has no theme yet, ask Nae rather than inventing one or falling back to ADHDesigns colors.
+- Keep each project's colors and fonts as tokens in its own theme file. Never hardcode hex values in components.
 - Voice: `~/.claude/brand-voice-guidelines.md`.
