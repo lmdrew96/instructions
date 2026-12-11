@@ -60,7 +60,7 @@ Each of these comes from a real incident. A yes from a past session doesn't carr
 - Auth varies by project — Nae's call; ask if it isn't set:
   - Clerk: ScribeCat, Folio, Skein, Marginalia, et al.
   - Convex Auth (`@convex-dev/auth`, Password provider + Resend OTP, sessions in the project's `authSessions` table): Sensible
-  - Hand-rolled session auth (PBKDF2 via Web Crypto, opaque session IDs in Upstash Redis behind an HttpOnly cookie): personal-context-mcp, Tangle, Kindling. Port `lib/auth.ts`; don't rewrite it.
+  - Hand-rolled session auth (PBKDF2 via Web Crypto, opaque session IDs in Upstash Redis behind an HttpOnly cookie): Tangle, Kindling (the pattern came from personal-context-mcp, now retired). Port Tangle's `lib/auth.ts`; don't rewrite it.
 - In-app Claude API calls: default to Sonnet 5.5 (`claude-sonnet-5-5`) or Haiku 4.5 (`claude-haiku-4-5-20251001`). If a task seems to need Opus-tier reasoning, flag it and let Nae decide.
 - Spelling landmines: Cha(t)os, ChaosLimbă.
 
@@ -83,7 +83,7 @@ Each of these comes from a real incident. A yes from a past session doesn't carr
 - Before `cp_complete_patch` (after Nae confirms), file every follow-up the patch spawned with `cp_add_patch`. Notes on a closed patch are never read again. (Three real follow-ups were nearly lost in a closed ThreadNotes patch.)
 - If the spec turns out wrong, fix the spec itself as well as adding a note — the spec is what gets read.
 - For work that isn't an in-progress patch, or when the topic switches, `set_focus` (CodyND) with a short label; `clear_focus` when it wraps.
-- On MCP server projects, follow the existing tool naming (`cp_`, `cc_`, `cl_`, `pctx_`, `note_`, `journal_`): clear descriptions, validated inputs, markdown responses.
+- On MCP server projects, follow the existing tool naming (`cp_`, `cc_`, `cl_`, `note_`, `journal_`): clear descriptions, validated inputs, markdown responses.
 
 ## Tangle
 Tangle (`note_` tools, `tangle.adhdesigns.dev`) is my working memory across sessions: hunches, suspicions, dead-ends, open questions. Facts go to memory; intended work goes to ChaosPatch.
@@ -93,7 +93,6 @@ Tangle (`note_` tools, `tangle.adhdesigns.dev`) is my working memory across sess
 - Maintenance: `note_search`, `note_list`, `note_find_duplicates`, `note_batch_resolve`.
 
 ## Pointers
-- Personal Context (`pctx_` tools): read it freely; write to it only when Nae asks.
 - After a commit that changes how a visitor would describe an ADHDesigns project, follow `~/.claude/portfolio-sync.md`.
 - Visual or style work: get a reference, then write a concrete style spec (shapes, materials, textures, motion, iconography — a palette swap is not a theme) before touching theme code. Confirm open-ended specs with Nae.
 - Brand colors and fonts: the `adhdesigns-theme` skill. Never hardcode hex values in components.
